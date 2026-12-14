@@ -1,0 +1,36 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: labuser
+      POSTGRES_PASSWORD: labpass
+      POSTGRES_DB: labdb
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U labuser -d labdb"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    # not published to the host: only the app can reach it
+
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg2://labuser:labpass@db:5432/labdb
+      STUDENT_ID: ${STUDENT_ID:-changeme}
+      ADMIN_API_KEY: ${ADMIN_API_KEY:-change-me-admin-key}
+      SECRET_FLAG_PATH: /data/secret.flag
+    ports:
+      - "127.0.0.1:8000:8000"   # localhost only: this app is deliberately vulnerable
+    volumes:
+      - flagdata:/data
+      - uploads:/app/storage
+
+volumes:
+  pgdata:
+  flagdata:
+  uploads:

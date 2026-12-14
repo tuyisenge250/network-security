@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>UploadSentinel: audit dashboard</title>
+<style>
+  body { font: 14px/1.45 system-ui, sans-serif; margin: 2rem; color: #1d1d1f; background: #fafafa; }
+  h1 { font-size: 1.3rem; margin: 0 0 .25rem; }
+  .sub { color: #666; margin-bottom: 1.5rem; }
+  .cards { display: flex; gap: 1rem; margin-bottom: 1.5rem; flex-wrap: wrap; }
+  .card { background: #fff; border: 1px solid #e3e3e3; border-radius: 8px; padding: 1rem 1.25rem; min-width: 240px; }
+  .card h2 { font-size: .95rem; margin: 0 0 .5rem; }
+  .num { font-size: 1.4rem; font-variant-numeric: tabular-nums; }
+  table { border-collapse: collapse; width: 100%; background: #fff; }
+  th, td { text-align: left; padding: .4rem .6rem; border-bottom: 1px solid #eee; vertical-align: top; }
+  th { background: #f2f2f2; font-weight: 600; }
+  td.mono { font-family: ui-monospace, monospace; font-size: 12px; word-break: break-all; }
+  .hi { background: #fdecea; } .mid { background: #fff7e0; }
+  .tag { padding: 1px 6px; border-radius: 4px; font-size: 12px; }
+  .blocked { background: #e3f4e8; color: #1b6b34; } .served { background: #fbe3e3; color: #9b1c1c; }
+  #err { color: #9b1c1c; }
+</style>
+</head>
+<body>
+<h1>UploadSentinel</h1>
+<div class="sub">Every upload and download on both endpoints, scored by the same heuristics. The vulnerable side only <em>detects</em>; the fixed side detects <em>and blocks</em>.</div>
+<div id="err"></div>
+<div class="cards" id="cards"></div>
+<div class="cards" id="integrity"></div>
+<table>
+  <thead><tr><th>#</th><th>time</th><th>endpoint</th><th>action</th><th>requested</th><th>risk</th><th>outcome</th><th>reasons</th></tr></thead>
+  <tbody id="rows"></tbody>
+</table>
+<script>
+const key = sessionStorage.getItem("adminKey") || prompt("X-Admin-Key");
+sessionStorage.setItem("adminKey", key);
+const h = { "X-Admin-Key": key };
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+
+async function load() {
+  const r = await fetch("/admin/audit", { headers: h });
+  if (!r.ok) { document.getElementById("err").textContent = "audit: HTTP " + r.status; return; }
+  const d = await r.json();
+  document.getElementById("cards").innerHTML = ["vulnerable", "fixed"].map(ep => {
+    const s = d.summary[ep];
+    return `<div class="card"><h2>${ep}</h2>
+      events <span class="num">${s.events}</span> ·
+      high-risk <span class="num">${s.high_risk}</span> ·
+      blocked <span class="num">${s.blocked}</span></div>`;
+  }).join("");
+  document.getElementById("rows").innerHTML = d.events.map(e => `
+    <tr class="${e.risk >= 50 ? "hi" : e.risk >= 20 ? "mid" : ""}">
+      <td>${e.id}</td><td>${esc((e.at || "").slice(11, 19))}</td>
+      <td>${esc(e.endpoint)}</td><td>${esc(e.action)}</td>
+      <td class="mono">${esc(e.requested)}</td><td>${e.risk}</td>
+      <td><span class="tag ${e.blocked ? "blocked" : "served"}">${e.blocked ? "blocked" : "served"}</span></td>
+      <td>${esc(e.reasons)}</td></tr>`).join("");
+
+  const fi = await fetch("/admin/flag-integrity", { headers: h });
+  if (fi.ok) {
+    const f = await fi.json();
+    document.getElementById("integrity").innerHTML = `<div class="card"><h2>flag integrity</h2>
+      db ↔ disk hash match: <b>${f.consistent}</b><br>
+      served by vulnerable endpoint: <span class="num">${f.times_served_by_vulnerable_endpoint}</span> time(s)<br>
+      <span class="mono">${esc(f.db_sha256.slice(0, 16))}…</span></div>`;
+  }
+}
+load(); setInterval(load, 5000);
+</script>
+</body>
+</html>
