@@ -30,6 +30,14 @@ def require_admin(x_admin_key: str = Header(default="")):
         raise HTTPException(401, "missing or invalid X-Admin-Key")
 
 
+def _outcome(e: UploadEvent) -> str:
+    if e.blocked:
+        return "blocked"
+    if e.action == "upload":
+        return "stored"
+    return "served" if e.bytes is not None else "not found"
+
+
 @router.get("/audit", dependencies=[Depends(require_admin)])
 def audit(db: Session = Depends(get_db)):
     events = db.scalars(select(UploadEvent).order_by(UploadEvent.id.desc()).limit(200)).all()
@@ -52,7 +60,8 @@ def audit(db: Session = Depends(get_db)):
             "endpoint": e.endpoint, "action": e.action, "ip": e.client_ip,
             "requested": e.requested_path, "resolved": e.resolved_path,
             "claimed": e.content_type_claimed, "detected": e.content_type_detected,
-            "risk": e.risk_score, "blocked": e.blocked, "reasons": e.reasons,
+            "risk": e.risk_score, "blocked": e.blocked,
+            "outcome": _outcome(e), "reasons": e.reasons,
         } for e in events],
     }
 
@@ -70,6 +79,7 @@ def flag_integrity(db: Session = Depends(get_db)):
     leaks = db.scalar(select(func.count()).where(
         UploadEvent.action == "download",
         UploadEvent.blocked.is_(False),
+        UploadEvent.bytes.is_not(None),     # NULL = file was not served (404)
         UploadEvent.resolved_path.like("%secret.flag%"),
     ))
     return {

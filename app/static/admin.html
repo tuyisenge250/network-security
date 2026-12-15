@@ -17,7 +17,7 @@
   td.mono { font-family: ui-monospace, monospace; font-size: 12px; word-break: break-all; }
   .hi { background: #fdecea; } .mid { background: #fff7e0; }
   .tag { padding: 1px 6px; border-radius: 4px; font-size: 12px; }
-  .blocked { background: #e3f4e8; color: #1b6b34; } .served { background: #fbe3e3; color: #9b1c1c; }
+  .blocked { background: #e3f4e8; color: #1b6b34; } .served { background: #fbe3e3; color: #9b1c1c; } .missing { background: #eee; color: #555; }
   #err { color: #9b1c1c; }
 </style>
 </head>
@@ -53,7 +53,7 @@ async function load() {
       <td>${e.id}</td><td>${esc((e.at || "").slice(11, 19))}</td>
       <td>${esc(e.endpoint)}</td><td>${esc(e.action)}</td>
       <td class="mono">${esc(e.requested)}</td><td>${e.risk}</td>
-      <td><span class="tag ${e.blocked ? "blocked" : "served"}">${e.blocked ? "blocked" : "served"}</span></td>
+      <td><span class="tag ${e.outcome === "not found" ? "missing" : e.blocked ? "blocked" : "served"}">${esc(e.outcome)}</span></td>
       <td>${esc(e.reasons)}</td></tr>`).join("");
 
   const fi = await fetch("/admin/flag-integrity", { headers: h });

@@ -15,6 +15,7 @@ Deliberate mistakes (each is fixed in fixed_upload.py):
 The UploadSentinel score is still computed and logged here, to show that
 detection alone does not stop the attack.
 """
+import os
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
@@ -64,9 +65,13 @@ async def upload(request: Request, file: UploadFile = File(...), db: Session = D
 @router.get("/files/{filename:path}")
 def download(filename: str, request: Request, db: Session = Depends(get_db)):
     target = STORAGE_DIR / filename         # V1: no containment check
-    _log(db, request, "download", filename, target, None, None)
+    # os.path.isfile (unlike Path.is_file) is False, not an error, on denied paths.
+    readable = os.path.isfile(target) and os.access(target, os.R_OK)
+    # bytes stays NULL when nothing was served, so the audit can tell them apart.
+    _log(db, request, "download", filename, target, None,
+         target.stat().st_size if readable else None)
 
-    if not target.is_file():
+    if not readable:
         raise HTTPException(404, "not found")
     # V3: guessed media type, served inline (SVG executes in our origin).
     return FileResponse(target)

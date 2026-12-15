@@ -64,7 +64,7 @@ headers present.
    Better still, serve uploads from a **separate cookieless domain** (e.g. `usercontent.example`) so that stored XSS
    cannot reach session cookies.
 2. **Storage policy:** keep uploads outside the web root and the app directory, use random names, and keep
-   metadata in the DB. Run the app as a non-root user with a read-only root filesystem, and keep secrets
+   metadata in the DB. The container already runs as a non-root user; add a read-only root filesystem, and keep secrets
    unreadable by that user. Object storage (S3/MinIO) with pre-signed URLs removes path handling entirely.
 3. **Image re-encoding:** always decode and re-encode images. Enforce pixel and size limits. Do it in a
    worker with memory/CPU limits. For PDFs, add sanitisation (e.g. `qpdf`) and antivirus scanning (ClamAV).
