@@ -8,9 +8,17 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
+# On Windows, python3 can be a Microsoft Store stub, so test that it really runs.
+PY=""
+for c in python3 python; do "$c" -c 'import sys; sys.exit(sys.version_info < (3,))' >/dev/null 2>&1 && { PY="$c"; break; }; done
+[[ -n "$PY" ]] || { echo "Python 3 not found on PATH"; exit 2; }
+
 BASE_URL="${BASE_URL:-http://localhost:8000}"
 LOG="evidence/verify_fix_$(date +%Y%m%d_%H%M%S).log"
-TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
+TMP="$(mktemp -d)"
+# Git Bash: curl and python need a Windows-style path, not /tmp/...
+command -v cygpath >/dev/null 2>&1 && TMP="$(cygpath -m "$TMP")"
+trap 'rm -rf "$TMP"' EXIT
 mkdir -p evidence
 
 fails=0
@@ -20,7 +28,7 @@ check() { if [[ "$2" == "$3" ]]; then echo "  ok   $1 (got $2)"; else echo "  FA
   echo "== verify_fix  $(date -Is)  target=$BASE_URL/fixed"
 
   echo "[1] traversal exploit against /fixed"
-  python3 exploits/exploit_path_traversal.py --base-url "$BASE_URL" --target fixed >"$TMP/x.log" 2>&1
+  "$PY" exploits/exploit_path_traversal.py --base-url "$BASE_URL" --target fixed >"$TMP/x.log" 2>&1
   sed 's/^/     /' "$TMP/x.log"
   if grep -q "FLAG CAPTURED" "$TMP/x.log"; then check "no flag leaked" "leaked" "blocked"; else check "no flag leaked" "blocked" "blocked"; fi
 
@@ -35,7 +43,7 @@ check() { if [[ "$2" == "$3" ]]; then echo "  ok   $1 (got $2)"; else echo "  FA
   check "svg rejected" "$code" "400"
 
   echo "[4] legitimate PNG round-trip"
-  python3 - "$TMP/ok.png" <<'PY'
+  "$PY" - "$TMP/ok.png" <<'PY'
 import struct, sys, zlib
 w = h = 8
 raw = b"".join(b"\x00" + b"\xcc\x22\x22" * w for _ in range(h))
@@ -45,7 +53,7 @@ open(sys.argv[1], "wb").write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(
 PY
   resp=$(curl -s -F "file=@$TMP/ok.png;type=image/png" "$BASE_URL/fixed/upload")
   echo "     upload response: $resp"
-  id=$(python3 -c 'import json,sys; print(json.loads(sys.argv[1]).get("id",""))' "$resp" 2>/dev/null)
+  id=$("$PY" -c 'import json,sys; print(json.loads(sys.argv[1]).get("id",""))' "$resp" 2>/dev/null)
   [[ -n "$id" ]] && check "upload accepted" "yes" "yes" || check "upload accepted" "no" "yes"
   code=$(curl -s -D "$TMP/h" -o "$TMP/dl.png" -w '%{http_code}' "$BASE_URL/fixed/files/$id")
   check "download works" "$code" "200"
