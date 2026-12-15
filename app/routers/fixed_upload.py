@@ -94,7 +94,12 @@ async def upload(request: Request, file: UploadFile = File(...), db: Session = D
         raise HTTPException(400, "file type not allowed (checked by content, not by name)")
 
     if ext in ("png", "jpg"):
-        raw = _reencode(raw, ext)
+        try:
+            raw = _reencode(raw, ext)
+        except HTTPException as e:
+            _log(db, request, "upload", file.filename, None, file.content_type,
+                 detected, len(raw), True, [e.detail])
+            raise
 
     file_id = uuid.uuid4()
     stored_name = f"{file_id.hex}.{ext}"

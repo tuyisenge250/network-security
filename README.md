@@ -80,3 +80,7 @@ run `verify_exploit.sh` in a terminal and capture it. Then open
 
 Server logs: `docker compose logs app`.
 Reset everything: `docker compose down -v`.
+
+**Upgrading from an older build:** the app now runs as a non-root user, but existing volumes are
+owned by root. Run `docker compose down -v` once (this deletes uploads, audit log and flag), then
+repeat the steps in section 4.
