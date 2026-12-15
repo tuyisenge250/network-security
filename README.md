@@ -68,6 +68,9 @@ python3 exploits/exploit_path_traversal.py          # prints FLAG CAPTURED: ...
 ./scripts/verify_fix.sh                              # exit 0 = fixed blocks it, PNG upload still works
 ```
 
+On Windows, run these in Git Bash or WSL; if `python3` is not found, use `python`. The verify scripts
+pick the right one themselves.
+
 Raw curl equivalent:
 ```bash
 curl -s "http://127.0.0.1:8000/vulnerable/files/..%2F..%2F..%2Fdata%2Fsecret.flag"   # flag
